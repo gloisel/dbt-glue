@@ -1,7 +1,9 @@
 from botocore.waiter import create_waiter_with_client
 from botocore.waiter import WaiterModel
 import boto3
+import os
 import pyarrow.feather as feather
+import tempfile
 from dbt.adapters.events.logging import AdapterLogger
 
 logger = AdapterLogger("Glue")
@@ -52,8 +54,10 @@ def get_pandas_dataframe_from_result_file(bucket, key):
     s3_client = boto3.client('s3')
     logger.debug(f"Downloading s3://{bucket}/{key}")
 
-    s3_client.download_file(bucket, key, 'result.feather')
-    pdf = feather.read_feather('result.feather')
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = os.path.join(tmp_dir, 'result.feather')
+        s3_client.download_file(bucket, key, tmp_path)
+        pdf = feather.read_feather(tmp_path)
 
     try:
         s3_client.delete_object(bucket, key)
